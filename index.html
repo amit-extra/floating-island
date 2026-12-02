@@ -1,0 +1,566 @@
+<!DOCTYPE html> 
+<html lang="en"> 
+<head> 
+<meta charset="UTF-8"> 
+<meta name="viewport" content="width=device-width, initial-scale=1.0"> 
+<title>Floating Islands</title> 
+<style> 
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+width: 100%; height: 100%; 
+overflow: hidden; 
+background: #0d1b2a;
+font-family: 'Segoe UI', Tahoma, sans-serif;
+}
+
+#renderCanvas { 
+width: 100%; height: 100%; 
+touch-action: none; 
+display: block; 
+} 
+/* -------------------------- Loading Screen----------------------------------*/
+
+#loadingScreen { 
+position: fixed; top: 0; left: 0; 
+width: 100%; height: 100%; 
+background: linear-gradient(160deg, #0d1b2a 0%, #1a0a3d 100%); 
+display: flex; 
+flex-direction: column; 
+align-items: center; 
+justify-content: center; 
+z-index: 200; 
+transition: opacity 0.8s ease;
+}
+
+#loadingScreen h1 { 
+font-size: 2.8rem;
+font-weight: 200;
+letter-spacing: 12px;
+text-transform: uppercase;
+color: #a8d8ea;
+text-shadow: 0 0 40px rgba(168,216,234,0.5);
+margin-bottom:0.4rem;
+}
+
+#loadingScreen .subtitle {
+font-size:0.75rem;
+letter-spacing: 5px;
+color: rgba(168,216,234,0.4);
+text-transform: uppercase;
+margin-bottom: 3rem;
+}
+
+.loading-track {
+width: 280px; height: 1px;
+background: rgba(255,255,255,0.1);
+margin-bottom: 1.4rem;
+}
+
+#loadingBar {
+height: 100%; width: 0%;
+background:linear-gradient(90deg, #5ba4cf,#a8d8ea);
+transition:width 0.4s ease;
+box-shadow:0 0 10px rgba(90,164,207,0.7);
+}
+
+#loadingText {
+font-size: 0.7rem;
+letter-spacing: 3px;
+color: rgba(168,216,234,0.45);
+text-transform: uppercase;
+}
+
+/* --------------- HUD - health / stamina (bottom-left)--------------------------*/
+
+#hud {
+position: fixed;
+bottom: 24px; left: 24px;
+display: none;
+flex-direction: column;
+gap: 7px;
+pointer-events: none;
+}
+
+.stat-row { display: flex; align-items: center; gap: 10px;}
+.stat-label{
+    font-size: 10px; letter-spacing: 2px;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.12);
+    border-radius: 2px; overflow: hidden;
+}
+
+.stat-fill{ height: 100%; border-radius: 2PX; transition: width 0.2s ease;}
+#healthFill {background: #e05252; width: 100%;}
+#staminaFill {background: #52c05a; width: 100%;}
+
+/* ------------Inventory bar--------------*/
+#inventoryBar{
+    position: fixed;
+    bottom: 20px; left: 50%;
+    transform: translateX(-50%);
+    display: flex; gap: 5px;
+    z-index: 100;
+    display: none;
+}
+
+.inv-slot{
+    width: 54px; height: 54px;
+    background: rgba(5, 15, 30, 0.72);
+    border: 2px solid rgba(255, 255, 255, 0.14);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    position: relative;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    user-select: none;
+}
+.inv-slot:hover{ border-color: rgba(255,255,255,0.35); }
+.inv-selected{ border-color: #a8d8ea !important; box-shadow: 0 0 10px rgba(168,216,234,0.4); }
+.inv-icon{ font-size: 22px; line-height: 1; } 
+.inv-count {  
+    position: absolute; bottom: 2px; right: 5px; 
+    font-size: 10px; font-weight: 700; 
+    color: #fff; text-shadow: 0 1px 3px #000; 
+}
+
+/*- Interaction prompt (centre, above inventory bar)  */
+#interactPrompt { 
+    position: fixed; 
+    bottom: 92px; left: 50%; 
+    transform: translateX(-50%); 
+    background: rgba(0,0,0,0.60); 
+    color: #a8d8ea; 
+    padding: 5px 18px; 
+    border-radius: 20px; 
+    font-size: 11px; 
+    letter-spacing: 2px; 
+    text-transform: uppercase; 
+    pointer-events: none; 
+    z-index: 100; 
+    display: none; 
+}
+/*- Notification popup (top-centre) */ 
+#notification { 
+    position: fixed; 
+    top: 20px; left: 50%; 
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.65);
+    color: #d8f0d8;
+    padding: 7px 22px;
+    border-radius: 20px;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    pointer-events: none;
+    z-index: 100;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    white-space: nowrap;
+}
+
+/* -------------------Crafting menu overlay--------------- */
+
+#craftingMenu {
+    position: fixed; top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.65);
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 150;
+    }
+
+.craft-panel {
+    background: linear-gradient(160deg, #0c1a28 0%, #17293d 100%);
+    border: 1px solid rgba(168,216,234,0.25);
+    border-radius: 14px;
+    padding: 28px 32px;
+    min-width: 400px;
+    max-height: 82vh; overflow-y: auto;
+}
+
+.craft-panel h2 {
+    color: #a8d8ea;
+    font-weight: 200;
+    letter-spacing: 8px;
+    text-transform: uppercase;
+    font-size: 1.1rem;
+    margin-bottom: 22px;
+    text-align: center;
+}
+
+.craft-row{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    background: rgba(0,0,0,0.25);
+}
+.craft-row.cr-ready{ background: rgba(168,216,234,0.07); }
+.cr-icon{ font-size: 22px; }
+.cr-name{ flex: 1; color: #fff; font-size: 13px; letter-spacing: 1px; }
+.cr-ings{ display: flex; gap: 6px; align-items:center;}
+.cr-ing{font-size: 11px; letter-spacing: 1px; opacity: 0.7; }
+.ci-ok{color: #7de87d; opacity: 1; }
+.ci-miss{ color: #e87d7d; }
+.cr-btn {
+    background: rgba(168,216,234,0.15);
+    border: 1px solid rgba(168,216,234,0.35);
+    color: #a8d8ea;
+    padding: 5px 16px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 11px;
+    letter-spacing: 1px;
+    transition: background 0.2s;
+}
+
+.cr-btn:hover:not(:disabled) { background: rgba(168,216,234,0.32); }
+.cr-btn:disabled { opacity: 0.25; cursor: default; }
+#craftClose {
+    display: block; margin: 18px auto 0;
+    background: none;
+    border: 1px solid rgba(255,255,255,0.18);
+    color: rgba(255,255,255,0.45);
+    padding: 7px 24px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 11px;
+    letter-spacing: 2px;
+    transition: color 0.2s, border-color 0.2s;
+}
+
+#craftClose:hover { color: #fff; border-color: rgba(255,255,255,0.4); }
+/*----------Shared overlay close button------------*/
+
+.overlay-close {
+    display: block; margin: 18px auto 0;
+    background: none;
+    border: 1px solid rgba(255,255,255,0.18);
+    color: rgba(255,255,255,0.45);
+    padding: 7px 24px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 11px;
+    letter-spacing: 2px;
+    transition: color 0.2s, border-color 0.2s;
+}
+
+.overlay-close:hover { color: #fff; border-color: rgba(255,255,255,0.4); }
+
+/*-----Shared overlay panel---------------*/
+
+.overlay-bg {
+    position: fixed; top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.65);
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 150;
+}
+
+.overlay-panel {
+    background: linear-gradient(160deg, #0c1a28 0%, #17293d 100%);
+    border: 1px solid rgba(168,216,234,0.25);
+    border-radius: 14px;
+    padding: 28px 32px;
+    max-height: 82vh; overflow-y: auto;
+    min-width: 420px;
+}
+
+.overlay-panel h2{
+    color: #a8d8ea;
+    font-weight: 200;
+    letter-spacing: 8px;
+    text-transform: uppercase;
+    font-size: 1.1rem;
+    margin-bottom: 22px;
+    text-align: center;
+}
+
+/* -------------Journal styles-------*/
+
+
+.jn-chapter { margin-bottom:20px; }
+.jn-ch-title { color: #a8d8ea; font-size: 13px; letter-spacing: 2px;
+            text-transform: uppercase; font-weight: 600; }
+.jn-intro { color: rgba(255,255,255,0.65); font-size: 12px;
+            line-height: 1.7; margin: 8px 0; }
+.jn-obj { list-style: none; padding: 0; margin: 6px 0 10px; }
+.jn-obj li { font-size: 12px; color: rgba(255,255,255,0.75);
+            line-height: 2.0; letter-spacing: 0.5px; }
+.jn-done { color: rgba(100,220,120,0.75) !important;
+            text-decoration: line-through; opacity: 0.6; }
+
+.jn-lore { font-size: 11px; color: rgba(168,216,234,0.4);
+            font-style: italic; border-left: 2px solid rgba(168,216,234,0.2);
+            padding-left: 10px; margin-top: 8px; line-height: 1.6; }
+.jn-past { opacity: 0.4; margin-bottom: 6px; }
+
+.jn-past-title { font-size: 11px; color: #7de87d; letter-spacing: 1px; }
+
+.jn-entry { border-top: 1px solid rgba(255,255,255,0.08);
+            margin-top: 14px; padding-top: 12px; }
+
+.jn-entry strong{ color: #a8d8ea; font-size: 11px; letter-spacing: 1.5px;
+            text-transform: uppercase; }
+
+
+
+.jn-entry p { color: rgba(255,255,255,0.55); font-size: 11px;
+            line-height: 1.65; margin-top:4px; }
+
+
+
+/* - Skill tree styles - */
+
+.sk-cols{ display: flex; gap:16px; }
+.sk-col { flex: 1; min-width: 130px; }
+.sk-col-hdr { font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+            color: #a8d8ea; margin-bottom: 12px; display: flex;
+            justify-content: space-between; align-items: center;
+            border-bottom: 1px solid rgba(168,216,234,0.2); padding-bottom: 6px; }
+.sk-xp { color: rgba(255,255,255,0.4); font-size: 10px; }
+.sk-node { border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;
+            padding: 10px 12px; margin-bottom: 8px; }
+.sk-unlocked { border-color: rgba(125,232,125,0.5); background: rgba(125,232,125,0.07); }
+.sk-available { border-color: rgba(168,216,234,0.4); }
+.sk-locked { opacity: 0.4; }
+.sk-node-name { font-size: 12px; color: #fff; font-weight: 600; margin-bottom: 4px; }
+.sk-node-desc {font-size: 10px; color: rgba(255, 255, 255, 0.55); line-height: 1.5; }
+.sk-node-cost{ font-size: 10px; color: #a8d8ea; margin-top: 5px; }
+.sk-btn { margin-top: 7px; background: rgba(168,216,234,0.15);
+        border: 1px solid rgba(168,216,234,0.4); color: #a8d8ea;
+        padding: 4px 14px; border-radius: 20px; cursor: pointer;
+        font-size: 10px; letter-spacing: 1px; transition: background 0.2s; }
+.sk-btn:hover:not(:disabled) { background: rgba(168,216,234,0.3); }
+.sk-btn:disabled { opacity: 0.3; cursor: default; }
+
+/*------------Dialogue box-------------*/
+
+#dialogueBox { 
+    position: fixed; bottom: 0; left: 0; right: 0;
+    padding: 20px 30px 24px;
+    background: linear-gradient(0deg, rgba(5,15,30,0.96) 0%, rgba(5,15,30,0.80) 100%);
+    border-top: 1px solid rgba(168,216,234,0.20);
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 160;
+    pointer-events: auto;
+}
+
+#dlgName { 
+    font-size: 10px; letter-spacing: 3px; text-transform: uppercase;
+    color: #a8d8ea; font-weight: 600;
+}
+#dlgText {
+    font-size: 14px; color: rgba(255,255,255,0.90);
+    line-height: 1.65; min-height: 44px; max-width: 800px;
+}
+
+#dlgContinue {
+    font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+    color: rgba(168,216,234,0.55); text-align: right;
+    visibility: hidden; margin-top: 2px;
+}
+
+/* ------------HUD buttons (top-left icon buttons for journal / skills) —-------- */
+
+#hudButtons {
+    position: fixed; top: 20px; left: 20px;
+    display: none;
+    gap: 8px;
+    z-index: 110;
+}
+
+.hud-btn {
+    background: rgba(5,15,30,0.72);
+    border: 1px solid rgba(255,255,255,0.14);
+    color: rgba(255,255,255,0.65);
+    padding: 5px 12px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 10px;
+    letter-spacing: 2px;
+    transition: color 0.2s, border-color 0.2s;
+}
+
+.hud-btn:hover { color: #a8d8ea; border-color: rgba(168,216,234,0.4); }
+/* ----------Time-of-day label (top-centre) ---------*/
+
+#timeOfDay {
+    position: fixed; top: 14px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 9px; letter-spacing: 3px; text-transform: uppercase;
+    color: rgba(255,255,255,0.28);
+    pointer-events: none; z-index: 110;
+    display: none;
+}
+
+/* ------- Controls hint ----------------*/
+#controls {
+    position: fixed;
+    top: 20px; right: 20px;
+    font-size: 10px;
+    line-height: 2.1;
+    letter-spacing: 1.5px;
+    color: rgba(255, 255, 255, 0.128);
+    text-align: right;
+    pointer-events: none;
+}
+</style>
+<link rel="stylesheet" href="src/enhanced.css">
+</head>
+<body>
+<canvas id="renderCanvas"></canvas>
+<!-- Loading Screen-->
+ <div id="loadingScreen">
+    <h1>Floating Islands</h1>
+    <p class="subtitle">A Sky world Story</p>
+    <div class="loading-track"><div id="loadingBar"></div></div>
+    <p id="loadingText">Preparing the sky world</p>
+</div>
+<!-- Health / Stamina HUD (bottom-left, shown after load) -->
+<div id="hud">
+    <div class="stat-row">
+        <span class="stat-label">Health</span>
+        <div class="stat-track"><div class="stat-fill" id="healthFill"></div></div>
+    </div>
+    <div class="stat-row">
+        <span class="stat-label">Stamina</span>
+        <div class="stat-track"><div class="stat-fill" id="staminaFill"></div></div>
+    </div>
+</div>
+
+<!-- Inventory Bar (bottom-centre) -->
+<div id="inventoryBar"></div>
+
+<!-- Interaction Prompt -->
+<div id="interactPrompt"></div>
+
+<!-- Notification popup -->
+<div id="notification"></div>
+
+<!-- Time of Day label -->
+<div id="timeOfDay">Day</div>
+<div id="flightHint" role="status"></div>
+
+<!-- HUD Buttons (Journal + Skills) -->
+<div id="hudButtons">
+    <button class="hud-btn" onclick="FI.openJournal()">📖 Journal [J]</button>
+    <button class="hud-btn" onclick="FI.openSkillTree()">⭐ Skills [K]</button>
+    <button class="hud-btn" id="mobileToggleBtn" onclick="FI.initMobileControls()" style="display:none">Touch controls</button>
+    <button class="hud-btn" id="fullscreenBtn" type="button">⛶ Fullscreen [F2]</button>
+    <button class="hud-btn" id="qualityBtn" type="button">Graphics: Balanced</button>
+</div>
+
+<!-- Crafting Menu -->
+<div id="craftingMenu" class="overlay-bg">
+    <div class="craft-panel overlay-panel">
+        <h2>Workbench</h2>
+        <div id="craftingList"></div>
+        <button id="craftClose" class="overlay-close">Close &nbsp;[Esc]</button>
+    </div>
+</div>
+<!-- Journal Overlay -->
+<div id="journalMenu" class="overlay-bg">
+    <div class="overlay-panel" style="min-width:480px;">
+        <h2>Journal</h2>
+        <div id="journalBody"></div>
+        <button id="journalClose" class="overlay-close">Close &nbsp;[J / Esc]</button>
+    </div>
+</div>
+
+<!-- Skill Tree Overlay -->
+<div id="skillMenu" class="overlay-bg">
+    <div class="overlay-panel" style="min-width:520px;">
+        <h2>Skills</h2>
+        <div id="skillBody"></div>
+        <button id="skillClose" class="overlay-close">Close &nbsp;[K / Esc]</button>
+    </div>
+</div>
+
+<!-- Mobile Controls -->
+<div id="mobileControls">
+    <!-- Left: joystick -->
+    <div id="joystickBase"><div id="joystickThumb"></div></div>
+
+    <!-- Right: action buttons -->
+    <div class="mob-btns">
+        <div class="mob-row">
+            <button class="mob-btn" id="mobileGlide">G</button>
+            <button class="mob-btn large" id="mobileJump">↑</button>
+        </div>
+        <div class="mob-row">
+            <button class="mob-btn" id="mobileDlg">↵</button>
+            <button class="mob-btn large" id="mobileE">E</button>
+        </div>
+    </div>
+</div>
+
+<!-- Dialogue Box (bottom of screen) -->
+<div id="dialogueBox">
+    <div id="dlgName">Spirit</div>
+    <div id="dlgText"></div>
+    <div id="dlgContinue">[E] Continue</div>
+</div>
+
+<!-- Controls Hint -->
+<div id="controls">
+    WASD / Arrows &mdash; Move<br>
+    Space &mdash; Jump<br>
+    Shift &mdash; Run<br>
+    G &mdash; Glider (airborne)<br>
+    S &mdash; Slow glider<br>
+    E &mdash; Interact / Talk<br>
+    F &mdash; Eat food<br>
+    J &mdash; Journal<br>
+    K &mdash; Skills<br>
+    1&ndash;0 &mdash; Inventory slot<br>
+    F2 &mdash; Fullscreen<br>
+    Drag &mdash; Orbit camera<br>
+    Wheel &mdash; Zoom
+</div>
+
+<!-- Babylon.js via CDN (loads as globals before our scripts) -->
+<script src="https://cdn.babylonjs.com/babylon.js"></script>
+<script src="https://cdn.babylonjs.com/materialsLibrary/babylonjs.materials.min.js"></script>
+
+<!-- Game scripts — load order matters -->
+<script src="src/celshading.js"></script>
+<script src="src/skybox.js"></script>
+<script src="src/terrain.js"></script>
+<script src="src/island.js"></script>
+<script src="src/player.js"></script>
+<script src="src/inventory.js"></script>
+<script src="src/gathering.js"></script>
+<script src="src/crafting.js"></script>
+<script src="src/farming.js"></script>
+
+<!-- Phase 3 — world expansion -->
+<script src="src/island-garden.js"></script>
+<script src="src/island-rocky.js"></script>
+<script src="src/island-crystal.js"></script>
+<script src="src/bridge.js"></script>
+
+<!-- Phase 4 — story, NPCs, skills -->
+<script src="src/story.js"></script>
+<script src="src/npc.js"></script>
+<script src="src/skills.js"></script>
+
+<!-- Phase 5 — polish -->
+<script src="src/daynight.js"></script>
+<script src="src/particles.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/weather.js"></script>
+<script src="src/mobile.js"></script>
+<script src="src/physics.js"></script>
+<script src="src/main.js"></script>
+
+
+</body>
+</html>
